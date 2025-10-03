@@ -3,10 +3,8 @@
 import { suggestAutomationRules } from '@/ai/flows/suggest-automation-rules';
 import type { SuggestAutomationRulesInput, SuggestAutomationRulesOutput } from '@/ai/flows/suggest-automation-rules';
 import type { AutomationRule } from './types';
-import { initializeFirebase } from '@/firebase/server';
+import { getFirebaseAdmin } from '@/firebase/server';
 import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
-
-const { firestore } = initializeFirebase();
 
 export async function getAiSuggestions(
   input: SuggestAutomationRulesInput
@@ -27,6 +25,7 @@ export async function saveRules(userId: string, reelId: string, rules: Automatio
   }
   
   try {
+    const { firestore } = await getFirebaseAdmin();
     console.log(`Saving ${rules.length} rules for reel ${reelId} for user ${userId}:`);
     
     const rulesCollectionRef = collection(firestore, `users/${userId}/reels/${reelId}/automationRules`);
