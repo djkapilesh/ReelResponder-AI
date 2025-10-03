@@ -1,23 +1,8 @@
 'use server';
 
-import { suggestAutomationRules } from '@/ai/flows/suggest-automation-rules';
-import type { SuggestAutomationRulesInput, SuggestAutomationRulesOutput } from '@/ai/flows/suggest-automation-rules';
 import type { AutomationRule } from './types';
 import { getFirebaseAdmin } from '@/firebase/server';
 import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
-
-export async function getAiSuggestions(
-  input: SuggestAutomationRulesInput
-): Promise<{ success: boolean; suggestions?: SuggestAutomationRulesOutput; error?: string }> {
-  try {
-    console.log('Fetching AI suggestions for:', input.reelCaption);
-    const suggestions = await suggestAutomationRules(input);
-    return { success: true, suggestions };
-  } catch (error) {
-    console.error('Error fetching AI suggestions:', error);
-    return { success: false, error: 'Failed to fetch AI suggestions. Please try again.' };
-  }
-}
 
 export async function saveRules(userId: string, reelId: string, rules: AutomationRule[]): Promise<{ success: boolean, error?: string }> {
   if (!userId) {

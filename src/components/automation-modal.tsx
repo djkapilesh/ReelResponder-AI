@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useTransition } from 'react';
 import type { Reel, AutomationRule } from '@/lib/types';
-import { getAiSuggestions, saveRules } from '@/lib/actions';
+import { saveRules } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,7 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Wand2, Plus, Trash2, Pencil, Loader2, Bot, CircleAlert } from 'lucide-react';
+import { Plus, Trash2, Pencil, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
@@ -36,11 +36,7 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
   const [dmResponse, setDmResponse] = useState('');
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   
-  const [isAiLoading, startAiTransition] = useTransition();
   const [isSaving, startSavingTransition] = useTransition();
-
-  const [aiSuggestions, setAiSuggestions] = useState<{ keyword: string; dmResponse: string }[]>([]);
-  const [aiError, setAiError] = useState<string | null>(null);
   
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -62,8 +58,6 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
     // Reset state when modal is reopened for a new reel
     if (isOpen) {
         setRules(initialRules || []);
-        setAiSuggestions([]);
-        setAiError(null);
         setKeyword('');
         setDmResponse('');
         setEditingRuleId(null);
@@ -97,24 +91,6 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
   const handleDeleteRule = (id: string) => {
     setRules(rules.filter(r => r.id !== id));
   };
-  
-  const handleGetAiSuggestions = () => {
-    startAiTransition(async () => {
-      setAiError(null);
-      const result = await getAiSuggestions({ reelCaption: reel.caption, reelPermalink: reel.permalink });
-      if (result.success && result.suggestions) {
-        setAiSuggestions(result.suggestions);
-      } else {
-        setAiError(result.error || 'An unknown error occurred.');
-      }
-    });
-  };
-
-  const handleAddSuggestion = (suggestion: { keyword: string; dmResponse: string }) => {
-    const tempId = `temp-${Date.now()}`;
-    setRules(prev => [...prev, { id: tempId, reelId: reel.id, ...suggestion }]);
-    setAiSuggestions(prev => prev.filter(s => s.keyword !== suggestion.keyword));
-  };
 
   const handleSave = () => {
     startSavingTransition(async () => {
@@ -130,14 +106,14 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
+      <DialogContent className="max-w-2xl h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="font-headline">Automations for Reel</DialogTitle>
           <DialogDescription className="line-clamp-2">{reel.caption || 'No caption'}</DialogDescription>
         </DialogHeader>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
-          <Card className="flex flex-col">
+        <div className="flex-1 min-h-0">
+          <Card className="flex flex-col h-full">
             <CardHeader>
               <CardTitle className="text-lg font-headline">Your Rules ({rules.length})</CardTitle>
             </CardHeader>
@@ -179,46 +155,6 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
                </div>
             </CardContent>
           </Card>
-          
-          <Card className="flex flex-col bg-accent/10">
-            <CardHeader>
-              <CardTitle className="text-lg font-headline flex items-center gap-2"><Bot className="text-accent"/> AI Suggestions</CardTitle>
-            </CardHeader>
-            <CardContent className="flex-1 flex flex-col gap-4">
-               <Button onClick={handleGetAiSuggestions} disabled={isAiLoading} className="bg-accent hover:bg-accent/90 text-accent-foreground">
-                  {isAiLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <Wand2 className="h-4 w-4 mr-2" />}
-                  Generate Suggestions
-               </Button>
-               <ScrollArea className="flex-1 pr-4 -mr-4">
-                {isAiLoading && aiSuggestions.length === 0 && (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
-                    <p>Thinking...</p>
-                  </div>
-                )}
-                {aiError && (
-                  <div className="text-center py-8 text-destructive">
-                    <CircleAlert className="h-8 w-8 mx-auto mb-2" />
-                    <p>{aiError}</p>
-                  </div>
-                )}
-                {!isAiLoading && !aiError && aiSuggestions.length === 0 && (
-                   <p className="text-sm text-muted-foreground text-center py-8">Click "Generate Suggestions" to get started.</p>
-                )}
-                <div className="space-y-3">
-                  {aiSuggestions.map(s => (
-                    <div key={s.keyword} className="p-3 border border-accent/50 rounded-lg bg-card transition-all hover:border-accent">
-                        <p className="font-semibold text-sm">Keyword: <span className="font-normal bg-muted px-2 py-1 rounded-md">{s.keyword}</span></p>
-                        <p className="mt-2 text-sm text-muted-foreground line-clamp-2">Response: {s.dmResponse}</p>
-                        <Button variant="outline" size="sm" className="mt-2" onClick={() => handleAddSuggestion(s)}>
-                          <Plus className="h-3 w-3 mr-1" /> Add to my rules
-                        </Button>
-                    </div>
-                  ))}
-                </div>
-               </ScrollArea>
-            </CardContent>
-          </Card>
         </div>
         
         <DialogFooter>
@@ -232,5 +168,3 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
     </Dialog>
   );
 }
-
-    
