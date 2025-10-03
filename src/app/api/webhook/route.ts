@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!verifyRequestSignature(bodyText, signature)) {
-    console.error('Webhook signature verification failed: Signature mismatch.');
+    console.error('Webhook signature verification failed: Signature mismatch or error in verification.');
     return new NextResponse('Forbidden', { status: 403 });
   }
 
