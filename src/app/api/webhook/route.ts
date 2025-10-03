@@ -69,11 +69,16 @@ function verifyRequestSignature(body: string, signature: string) {
     .update(body)
     .digest('hex');
   const expectedSignature = `sha256=${hash}`;
+  
+  console.log('Received Signature:', signature);
+  console.log('Expected Signature:', expectedSignature);
+
   // Use timingSafeEqual for security
   try {
     return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
   } catch (e) {
     // Catches errors if buffer lengths are different
+    console.error('Error during signature comparison (likely buffer length mismatch):', e);
     return false;
   }
 }
