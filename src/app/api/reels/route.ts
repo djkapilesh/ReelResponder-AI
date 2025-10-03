@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { Reel } from '@/lib/types';
+import { mockReels } from '@/lib/mock-data';
 
 export async function GET() {
   const accountId = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
   const accessToken = process.env.INSTAGRAM_PAGE_ACCESS_TOKEN;
 
   if (!accountId || !accessToken) {
-    console.error('Instagram credentials are not set in environment variables.');
-    return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
+    console.warn('Instagram credentials (ACCOUNT_ID or ACCESS_TOKEN) are not set. Falling back to mock data.');
+    return NextResponse.json(mockReels);
   }
 
   const fields = 'id,caption,media_url,thumbnail_url,media_type,permalink,like_count,comments_count';
@@ -17,8 +18,9 @@ export async function GET() {
     const response = await fetch(url);
     if (!response.ok) {
       const errorData = await response.json();
-      console.error('Failed to fetch reels from Instagram:', errorData);
-      throw new Error(`Instagram API error: ${errorData.error.message}`);
+      console.error('Failed to fetch reels from Instagram, falling back to mock data. API Error:', errorData.error.message);
+      // Fallback to mock data if the API call fails
+      return NextResponse.json(mockReels);
     }
     const { data } = await response.json();
 
@@ -27,8 +29,8 @@ export async function GET() {
 
     return NextResponse.json(reels);
   } catch (error) {
-    console.error(error);
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-    return NextResponse.json({ error: 'Failed to fetch reels.', details: errorMessage }, { status: 500 });
+    console.error('An unexpected error occurred while fetching reels, falling back to mock data:', error);
+    // Fallback to mock data on any other error
+    return NextResponse.json(mockReels);
   }
 }
