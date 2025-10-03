@@ -7,8 +7,8 @@ import crypto from 'crypto';
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const mode = searchParams.get('hub.mode');
-  const token = search_params.get('hub.verify_token');
-  const challenge = search_params.get('hub.challenge');
+  const token = searchParams.get('hub.verify_token');
+  const challenge = searchParams.get('hub.challenge');
 
   const VERIFY_TOKEN = process.env.INSTAGRAM_VERIFY_TOKEN;
 
