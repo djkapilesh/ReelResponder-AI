@@ -225,8 +225,8 @@ export default function AutomationModal({ reel, userId, isOpen, onClose, onSave 
         
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={isSaving || areRulesLoading}>
-            {(isSaving || areRulesLoading) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Save Changes
           </Button>
         </DialogFooter>
