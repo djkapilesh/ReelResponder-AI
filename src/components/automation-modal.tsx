@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useTransition } from 'react';
 import type { Reel, AutomationRule } from '@/lib/types';
-import { saveRules } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -20,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, writeBatch, doc } from 'firebase/firestore';
 import { Skeleton } from './ui/skeleton';
 
 interface AutomationModalProps {
@@ -92,15 +91,45 @@ export default function AutomationModal({ reel, userId, isOpen, onClose }: Autom
     setRules(rules.filter(r => r.id !== id));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (!firestore) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Firestore not available.' });
+        return;
+    }
     startSavingTransition(async () => {
-      const result = await saveRules(userId, reel.id, rules);
-      if (result.success) {
-        toast({ title: 'Success', description: 'Automation rules saved.' });
-        onClose();
-      } else {
-        toast({ variant: 'destructive', title: 'Error saving rules', description: result.error });
-      }
+        try {
+            const rulesCollectionRef = collection(firestore, `users/${userId}/reels/${reel.id}/automationRules`);
+            const batch = writeBatch(firestore);
+
+            // To sync, we delete all existing rules for this reel and add the new ones.
+            if (initialRules) {
+              initialRules.forEach(existingRule => {
+                const docRef = doc(rulesCollectionRef, existingRule.id);
+                batch.delete(docRef);
+              });
+            }
+    
+            // Add all current rules from state
+            rules.forEach(rule => {
+                const ruleRef = rule.id.startsWith('temp-')
+                ? doc(rulesCollectionRef) // Let Firestore generate ID for new rules
+                : doc(rulesCollectionRef, rule.id); // Use existing ID for updated rules
+              batch.set(ruleRef, { 
+                reelId: reel.id,
+                keyword: rule.keyword, 
+                dmResponse: rule.dmResponse,
+              });
+            });
+            
+            await batch.commit();
+            toast({ title: 'Success', description: 'Automation rules saved.' });
+            onClose();
+
+        } catch (error) {
+            console.error(`Error saving rules for reel ${reel.id}:`, error);
+            const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+            toast({ variant: 'destructive', title: 'Error saving rules', description: `Failed to save rules. Please try again. ${errorMessage}` });
+        }
     });
   };
 
