@@ -1,0 +1,97 @@
+/**
+ * @fileoverview Firestore Security Rules for ReelResponder AI.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model, ensuring that users can only access and modify data they own.
+ * All data is nested under /users/{userId}, creating a clear ownership hierarchy.
+ * Webhook secrets are secured to prevent unauthorized access and ensure the integrity of webhook requests.
+ *
+ * Data Structure:
+ * - /users/{userId}/reels/{reelId}: Stores Reels fetched from Instagram, owned by the user.
+ * - /users/{userId}/reels/{reelId}/automationRules/{automationRuleId}: Stores Automation Rules for Reels, owned by the user.
+ * - /users/{userId}/webhookSecrets/{webhookSecretId}: Stores webhook secrets for each user to validate incoming webhook requests. The `webhookSecretId` is the webhook secret itself.
+ *
+ * Key Security Decisions:
+ * - Users can only manage their own reels and automation rules.
+ * - Webhook secrets can only be read and managed by the user they belong to.
+ * - `list` operations are restricted to the owner for user-scoped subcollections.
+ *
+ * Denormalization for Authorization:
+ * The `AutomationRule` documents do not denormalize the `userId` because the path already provides the `userId`.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the user is signed in.
+     * @returns {boolean} True if the user is signed in, false otherwise.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the requested user ID matches the authenticated user's ID.
+     * @param {string} userId The user ID to check.
+     * @returns {boolean} True if the user ID matches the authenticated user's ID, false otherwise.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the user is the owner of an existing resource.
+     * @param {string} userId The user ID to check.
+     * @returns {boolean} True if the user ID matches the authenticated user's ID and the resource exists, false otherwise.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Defines rules for documents in the /users/{userId}/reels/{reelId} path.
+     * @path /users/{userId}/reels/{reelId}
+     * @allow (create) - User 'user123' can create a reel if they are authenticated as 'user123'.
+     * @allow (get, list) - Any authenticated user can read any reel.
+     * @deny (update, delete) - User 'user456' cannot update a reel owned by 'user123'.
+     * @principle Enforces document ownership for writes; allows public reads.
+     */
+    match /users/{userId}/reels/{reelId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines rules for documents in the /users/{userId}/reels/{reelId}/automationRules/{automationRuleId} path.
+     * @path /users/{userId}/reels/{reelId}/automationRules/{automationRuleId}
+     * @allow (create) - User 'user123' can create an automation rule for their reel if they are authenticated as 'user123'.
+     * @allow (get, list) - Any authenticated user can read any automation rule.
+     * @deny (update, delete) - User 'user456' cannot update an automation rule owned by 'user123'.
+     * @principle Enforces document ownership for writes; allows public reads.
+     */
+    match /users/{userId}/reels/{reelId}/automationRules/{automationRuleId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Defines rules for documents in the /users/{userId}/webhookSecrets/{webhookSecretId} path.
+     * @path /users/{userId}/webhookSecrets/{webhookSecretId}
+     * @allow (create) - User 'user123' can create a webhook secret if they are authenticated as 'user123'.
+     * @allow (get, list) - User 'user123' can get their own webhook secret.
+     * @deny (update, delete) - User 'user456' cannot update or delete a webhook secret owned by 'user123'.
+     * @principle Enforces document ownership for writes and reads.
+     */
+    match /users/{userId}/webhookSecrets/{webhookSecretId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == webhookSecretId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "Reel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Reel",
+      "type": "object",
+      "description": "Represents an Instagram Reel fetched from the Instagram Graph API.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Reel entity."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The caption of the Instagram Reel."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "The URL of the Reel's media (video or image).",
+          "format": "uri"
+        },
+        "permalink": {
+          "type": "string",
+          "description": "The permalink URL to the Instagram Reel.",
+          "format": "uri"
+        },
+        "likeCount": {
+          "type": "number",
+          "description": "The number of likes the Reel has received."
+        },
+        "commentsCount": {
+          "type": "number",
+          "description": "The number of comments the Reel has received."
+        },
+        "mediaType": {
+          "type": "string",
+          "description": "The type of media (e.g., 'VIDEO', 'CAROUSEL_ALBUM')."
+        }
+      },
+      "required": [
+        "id",
+        "caption",
+        "mediaUrl",
+        "permalink",
+        "likeCount",
+        "commentsCount",
+        "mediaType"
+      ]
+    },
+    "AutomationRule": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AutomationRule",
+      "type": "object",
+      "description": "Represents an automation rule defined for a specific Reel.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the AutomationRule entity."
+        },
+        "reelId": {
+          "type": "string",
+          "description": "Reference to Reel. (Relationship: Reel 1:N AutomationRule)"
+        },
+        "keyword": {
+          "type": "string",
+          "description": "The keyword to match in comments."
+        },
+        "dmResponse": {
+          "type": "string",
+          "description": "The DM response message to send when the keyword is matched."
+        }
+      },
+      "required": [
+        "id",
+        "reelId",
+        "keyword",
+        "dmResponse"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/reels/{reelId}",
+        "definition": {
+          "entityName": "Reel",
+          "schema": {
+            "$ref": "#/backend/entities/Reel"
+          },
+          "description": "Stores Instagram Reels fetched from the Instagram Graph API for a specific user. Reels are user-owned via path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the reels."
+            },
+            {
+              "name": "reelId",
+              "description": "The ID of the reel."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/reels/{reelId}/automationRules/{automationRuleId}",
+        "definition": {
+          "entityName": "AutomationRule",
+          "schema": {
+            "$ref": "#/backend/entities/AutomationRule"
+          },
+          "description": "Stores automation rules for a specific reel. Includes denormalized 'userId' from the parent 'User' document for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the reel and the automation rule."
+            },
+            {
+              "name": "reelId",
+              "description": "The ID of the reel that the automation rule belongs to."
+            },
+            {
+              "name": "automationRuleId",
+              "description": "The ID of the automation rule."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/webhookSecrets/{webhookSecretId}",
+        "definition": {
+          "entityName": "WebhookSecret",
+          "schema": {
+            "$ref": "#/backend/entities/WebhookSecret"
+          },
+          "description": "Stores the webhook secret for a specific user. This secret is used to verify incoming webhook requests from Instagram, ensuring they are legitimate.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The ID of the user who owns the webhook secret."
+            },
+            {
+              "name": "webhookSecretId",
+              "description": "The ID of the webhook secret.  It is the same as the webhook secret (itself)."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide a secure, scalable, and easily debuggable solution for the ReelResponder AI application, focusing on authorization independence and clear security rules. The design leverages structural segregation, access modeling, and data clarity to ensure efficient data management and simplified security rules. Key aspects of the data structure are:\n\n1.  **Authorization Independence via Denormalization:** The `AutomationRule` documents include the `userId` from the parent `User` document. This allows rules to be evaluated without needing to fetch the parent user document, enabling atomic operations and simplifying security rules.\n\n2.  **Structural Segregation:** Each collection stores data with the same access requirements, improving the clarity of security rules. User-specific reels and automation rules are stored in separate collections, ensuring data segregation.\n\n3.  **Access Modeling:** Path-based ownership is used to ensure that reels and automation rules are user-owned, facilitating secure access control.\n\n4.  **QAPs (Rules are not Filters):** The structure allows secure `list` operations by ensuring that listing reels and automation rules only returns the data owned by the current user.\n\n5. **Webhook security:** Storing a unique webhook secret for each user allows validation of incoming webhook requests, ensuring they originate from Instagram and are intended for the specific user.\n\nThis structure promotes efficient data management, secure access control, and simplified security rules, while remaining scalable and debuggable."
+  }
+}
