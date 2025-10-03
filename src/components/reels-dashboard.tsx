@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { Reel, AutomationRule } from '@/lib/types';
 import ReelCard from './reel-card';
 import AutomationModal from './automation-modal';
 import { Skeleton } from './ui/skeleton';
+import { useUser, useCollection, useFirestore } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 export default function ReelsDashboard() {
   const [reels, setReels] = useState<Reel[]>([]);
@@ -12,8 +14,18 @@ export default function ReelsDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [selectedReel, setSelectedReel] = useState<Reel | null>(null);
 
-  // In a real app, rules would be fetched from a database.
-  // Here we use local state to simulate this.
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+
+  const rulesQuery = useMemo(() => {
+    if (!user || reels.length === 0) return null;
+    const reelIds = reels.map(r => r.id);
+    return query(collection(firestore, `users/${user.uid}/reels`));
+  }, [firestore, user, reels]);
+
+  // This is a simplification. A better approach for fetching rules for all reels
+  // would be a more complex query or structuring data differently.
+  // For this app, we will fetch rules per reel inside the modal.
   const [allRules, setAllRules] = useState<Record<string, AutomationRule[]>>({});
 
   useEffect(() => {
@@ -51,6 +63,14 @@ export default function ReelsDashboard() {
     setAllRules(prev => ({ ...prev, [reelId]: rules }));
   };
 
+  if (isUserLoading) {
+    return (
+      <div className="text-center">
+        <p>Authenticating...</p>
+      </div>
+    )
+  }
+
   if (error) {
     return <div className="text-center text-destructive">{error}</div>;
   }
@@ -59,7 +79,7 @@ export default function ReelsDashboard() {
     <div>
       <h2 className="text-3xl font-bold font-headline mb-6">Your Reels</h2>
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex flex-col space-y-3">
               <Skeleton className="h-[400px] w-full rounded-lg" />
@@ -82,10 +102,10 @@ export default function ReelsDashboard() {
           ))}
         </div>
       )}
-      {selectedReel && (
+      {selectedReel && user && (
         <AutomationModal
           reel={selectedReel}
-          initialRules={allRules[selectedReel.id] || []}
+          userId={user.uid}
           isOpen={!!selectedReel}
           onClose={handleCloseModal}
           onSave={handleSaveRules}

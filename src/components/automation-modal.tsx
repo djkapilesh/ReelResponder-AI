@@ -19,17 +19,20 @@ import { Wand2, Plus, Trash2, Pencil, Loader2, Bot, CircleAlert } from 'lucide-r
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
+import { Skeleton } from './ui/skeleton';
 
 interface AutomationModalProps {
   reel: Reel;
-  initialRules: AutomationRule[];
+  userId: string;
   isOpen: boolean;
   onClose: () => void;
   onSave: (reelId: string, rules: AutomationRule[]) => void;
 }
 
-export default function AutomationModal({ reel, initialRules, isOpen, onClose, onSave }: AutomationModalProps) {
-  const [rules, setRules] = useState<AutomationRule[]>(initialRules);
+export default function AutomationModal({ reel, userId, isOpen, onClose, onSave }: AutomationModalProps) {
+  const [rules, setRules] = useState<AutomationRule[]>([]);
   const [keyword, setKeyword] = useState('');
   const [dmResponse, setDmResponse] = useState('');
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -41,12 +44,32 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
   const [aiError, setAiError] = useState<string | null>(null);
   
   const { toast } = useToast();
+  const firestore = useFirestore();
 
+  const rulesQuery = useMemoFirebase(() => {
+    if (!userId || !reel.id) return null;
+    return query(collection(firestore, `users/${userId}/reels/${reel.id}/automationRules`));
+  }, [firestore, userId, reel.id]);
+
+  const { data: initialRules, isLoading: areRulesLoading } = useCollection<AutomationRule>(rulesQuery);
+  
   useEffect(() => {
-    setRules(initialRules);
-    setAiSuggestions([]);
-    setAiError(null);
-  }, [reel, initialRules]);
+    if (initialRules) {
+      setRules(initialRules);
+    }
+  }, [initialRules]);
+  
+  useEffect(() => {
+    // Reset state when modal is reopened for a new reel
+    if (isOpen) {
+        setRules(initialRules || []);
+        setAiSuggestions([]);
+        setAiError(null);
+        setKeyword('');
+        setDmResponse('');
+        setEditingRuleId(null);
+    }
+  }, [isOpen, initialRules]);
 
   const handleAddOrUpdateRule = () => {
     if (!keyword.trim() || !dmResponse.trim()) {
@@ -58,7 +81,9 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
       setRules(rules.map(r => r.id === editingRuleId ? { ...r, keyword, dmResponse } : r));
       setEditingRuleId(null);
     } else {
-      setRules([...rules, { id: Date.now().toString(), keyword, dmResponse }]);
+      // Create a temporary ID for the new rule
+      const tempId = `temp-${Date.now()}`;
+      setRules([...rules, { id: tempId, reelId: reel.id, keyword, dmResponse }]);
     }
     setKeyword('');
     setDmResponse('');
@@ -87,19 +112,20 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
   };
 
   const handleAddSuggestion = (suggestion: { keyword: string; dmResponse: string }) => {
-    setRules(prev => [...prev, { id: Date.now().toString(), ...suggestion }]);
+    const tempId = `temp-${Date.now()}`;
+    setRules(prev => [...prev, { id: tempId, reelId: reel.id, ...suggestion }]);
     setAiSuggestions(prev => prev.filter(s => s.keyword !== suggestion.keyword));
   };
 
   const handleSave = () => {
     startSavingTransition(async () => {
-      const result = await saveRules(reel.id, rules);
+      const result = await saveRules(userId, reel.id, rules);
       if (result.success) {
-        onSave(reel.id, rules);
+        // We don't call onSave here anymore, because the useCollection hook will update the UI
         toast({ title: 'Success', description: 'Automation rules saved.' });
         onClose();
       } else {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: 'Error saving rules', description: result.error });
       }
     });
   };
@@ -109,7 +135,7 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
       <DialogContent className="max-w-4xl h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="font-headline">Automations for Reel</DialogTitle>
-          <DialogDescription className="line-clamp-2">{reel.caption}</DialogDescription>
+          <DialogDescription className="line-clamp-2">{reel.caption || 'No caption'}</DialogDescription>
         </DialogHeader>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 min-h-0">
@@ -119,7 +145,12 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
             </CardHeader>
             <CardContent className="flex-1 flex flex-col gap-4">
               <ScrollArea className="flex-1 pr-4 -mr-4">
-                {rules.length === 0 ? (
+                {areRulesLoading ? (
+                    <div className="space-y-3">
+                        <Skeleton className="h-24 w-full" />
+                        <Skeleton className="h-24 w-full" />
+                    </div>
+                ) : rules.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">No rules defined yet.</p>
                 ) : (
                   <div className="space-y-3">
@@ -194,8 +225,8 @@ export default function AutomationModal({ reel, initialRules, isOpen, onClose, o
         
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave} disabled={isSaving}>
-            {isSaving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+          <Button onClick={handleSave} disabled={isSaving || areRulesLoading}>
+            {(isSaving || areRulesLoading) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Save Changes
           </Button>
         </DialogFooter>

@@ -11,6 +11,7 @@ export interface Reel {
 
 export interface AutomationRule {
   id: string;
+  reelId: string;
   keyword: string;
   dmResponse: string;
 }
