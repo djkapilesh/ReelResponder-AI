@@ -17,17 +17,10 @@ export default function ReelsDashboard() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
 
-  const rulesQuery = useMemo(() => {
-    if (!user || reels.length === 0) return null;
-    const reelIds = reels.map(r => r.id);
-    return query(collection(firestore, `users/${user.uid}/reels`));
-  }, [firestore, user, reels]);
-
-  // This is a simplification. A better approach for fetching rules for all reels
-  // would be a more complex query or structuring data differently.
-  // For this app, we will fetch rules per reel inside the modal.
-  const [allRules, setAllRules] = useState<Record<string, AutomationRule[]>>({});
-
+  // We are now fetching rules for each reel individually in the ReelCard component
+  // to simplify the logic and ensure data is always up-to-date.
+  // This avoids complex state management for all rules in the dashboard.
+  
   useEffect(() => {
     async function fetchReels() {
       try {
@@ -57,10 +50,6 @@ export default function ReelsDashboard() {
 
   const handleCloseModal = () => {
     setSelectedReel(null);
-  };
-
-  const handleSaveRules = (reelId: string, rules: AutomationRule[]) => {
-    setAllRules(prev => ({ ...prev, [reelId]: rules }));
   };
 
   if (isUserLoading) {
@@ -96,7 +85,7 @@ export default function ReelsDashboard() {
             <ReelCard
               key={reel.id}
               reel={reel}
-              rules={allRules[reel.id] || []}
+              userId={user?.uid}
               onManageClick={() => handleManageClick(reel)}
             />
           ))}
@@ -108,9 +97,10 @@ export default function ReelsDashboard() {
           userId={user.uid}
           isOpen={!!selectedReel}
           onClose={handleCloseModal}
-          onSave={handleSaveRules}
         />
       )}
     </div>
   );
 }
+
+    

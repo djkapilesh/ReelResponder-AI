@@ -11,22 +11,33 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from './ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 interface ReelCardProps {
   reel: Reel;
-  rules: AutomationRule[];
+  userId?: string;
   onManageClick: () => void;
 }
 
-export default function ReelCard({ reel, rules, onManageClick }: ReelCardProps) {
+export default function ReelCard({ reel, userId, onManageClick }: ReelCardProps) {
   const [testComment, setTestComment] = useState('');
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const rulesQuery = useMemoFirebase(() => {
+    if (!userId) return null;
+    return query(collection(firestore, `users/${userId}/reels/${reel.id}/automationRules`));
+  }, [firestore, userId, reel.id]);
+
+  const { data: rules, isLoading: areRulesLoading } = useCollection<AutomationRule>(rulesQuery);
+  const activeRules = rules || [];
 
   const handleTestAutomation = () => {
     if (!testComment.trim()) return;
 
     const lowercasedComment = testComment.toLowerCase();
-    const matchingRule = rules.find(rule =>
+    const matchingRule = activeRules.find(rule =>
       lowercasedComment.includes(rule.keyword.toLowerCase())
     );
 
@@ -90,9 +101,9 @@ export default function ReelCard({ reel, rules, onManageClick }: ReelCardProps) 
             </Tooltip>
           </TooltipProvider>
         </div>
-        {rules.length > 0 && (
+        {!areRulesLoading && activeRules.length > 0 && (
           <div className="mt-2">
-            <Badge variant="secondary">{rules.length} Rule(s) Active</Badge>
+            <Badge variant="secondary">{activeRules.length} Rule(s) Active</Badge>
           </div>
         )}
       </CardContent>
@@ -114,3 +125,5 @@ export default function ReelCard({ reel, rules, onManageClick }: ReelCardProps) 
     </Card>
   );
 }
+
+    

@@ -28,10 +28,9 @@ interface AutomationModalProps {
   userId: string;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (reelId: string, rules: AutomationRule[]) => void;
 }
 
-export default function AutomationModal({ reel, userId, isOpen, onClose, onSave }: AutomationModalProps) {
+export default function AutomationModal({ reel, userId, isOpen, onClose }: AutomationModalProps) {
   const [rules, setRules] = useState<AutomationRule[]>([]);
   const [keyword, setKeyword] = useState('');
   const [dmResponse, setDmResponse] = useState('');
@@ -121,7 +120,6 @@ export default function AutomationModal({ reel, userId, isOpen, onClose, onSave 
     startSavingTransition(async () => {
       const result = await saveRules(userId, reel.id, rules);
       if (result.success) {
-        // We don't call onSave here anymore, because the useCollection hook will update the UI
         toast({ title: 'Success', description: 'Automation rules saved.' });
         onClose();
       } else {
@@ -234,3 +232,5 @@ export default function AutomationModal({ reel, userId, isOpen, onClose, onSave 
     </Dialog>
   );
 }
+
+    
