@@ -58,7 +58,7 @@ export default function ReelCard({ reel, rules, onManageClick }: ReelCardProps) 
         <div className="relative aspect-[9/16] w-full rounded-md overflow-hidden">
           <Image
             src={imageUrl}
-            alt={reel.caption}
+            alt={reel.caption || 'Instagram Reel'}
             fill
             className="object-cover"
             data-ai-hint="social media post"
