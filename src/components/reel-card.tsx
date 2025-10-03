@@ -50,12 +50,14 @@ export default function ReelCard({ reel, rules, onManageClick }: ReelCardProps) 
     setTestComment('');
   };
 
+  const imageUrl = reel.thumbnail_url || reel.media_url;
+
   return (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-primary/20 transition-shadow duration-300">
       <CardHeader className="p-4">
         <div className="relative aspect-[9/16] w-full rounded-md overflow-hidden">
           <Image
-            src={reel.media_url}
+            src={imageUrl}
             alt={reel.caption}
             fill
             className="object-cover"

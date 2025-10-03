@@ -10,7 +10,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Server configuration error.' }, { status: 500 });
   }
 
-  const fields = 'id,caption,media_url,media_type,permalink,like_count,comments_count';
+  const fields = 'id,caption,media_url,thumbnail_url,media_type,permalink,like_count,comments_count';
   const url = `https://graph.facebook.com/v20.0/${accountId}/media?fields=${fields}&access_token=${accessToken}`;
 
   try {

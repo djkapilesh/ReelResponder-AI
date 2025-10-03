@@ -2,6 +2,7 @@ export interface Reel {
   id: string;
   caption: string;
   media_url: string;
+  thumbnail_url?: string;
   media_type: 'VIDEO' | 'CAROUSEL_ALBUM' | 'IMAGE';
   permalink: string;
   like_count: number;
