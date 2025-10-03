@@ -25,6 +25,9 @@ export async function GET(req: NextRequest) {
  * Handles POST request with webhook events (e.g., new comments).
  */
 export async function POST(req: NextRequest) {
+  // UNCONDITIONAL LOG: This will run for ANY POST request received.
+  console.log('--- RECEIVED A POST REQUEST ON /api/webhook ---');
+
   const signature = req.headers.get('x-hub-signature-256');
   const bodyText = await req.text();
   
@@ -38,18 +41,17 @@ export async function POST(req: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  if (!verifyRequestSignature(bodyText, signature)) {
+  // Pass the raw text body and the full signature to the verification function.
+  if (!verifyRequestSignature(bodyText, signature, process.env.INSTAGRAM_APP_SECRET)) {
     console.error('Webhook signature verification failed: Signature mismatch or error in verification.');
     return new NextResponse('Forbidden', { status: 403 });
   }
 
+  // If verification passes, log the body and process.
+  console.log('Webhook signature VERIFIED.');
   const body = JSON.parse(bodyText);
   console.log('Received and verified webhook event:', JSON.stringify(body, null, 2));
 
-  // The logic to process comments and send DMs requires a robust system
-  // to associate an Instagram reel with a user in your database and their rules.
-  // The current implementation is a placeholder and would need to be built out.
-  // For now, we will just log the received comments.
   for (const entry of body.entry) {
     for (const change of entry.changes) {
       if (change.field === 'comments') {
@@ -63,22 +65,45 @@ export async function POST(req: NextRequest) {
   return new NextResponse('Event received', { status: 200 });
 }
 
-function verifyRequestSignature(body: string, signature: string) {
-  const hash = crypto
-    .createHmac('sha256', process.env.INSTAGRAM_APP_SECRET!)
+/**
+ * Verifies the integrity and origin of the webhook request.
+ * @param body The raw text body of the request.
+ * @param signature The full value of the 'x-hub-signature-256' header.
+ * @param appSecret The Instagram App Secret from environment variables.
+ * @returns {boolean} True if the signature is valid, false otherwise.
+ */
+function verifyRequestSignature(body: string, signature: string, appSecret: string): boolean {
+  // The signature from Instagram is prefixed with 'sha256='.
+  const signatureParts = signature.split('=');
+  if (signatureParts.length !== 2 || signatureParts[0] !== 'sha256') {
+    console.error('Invalid signature format. Expected "sha256=...". Received:', signature);
+    return false;
+  }
+  const receivedHash = signatureParts[1];
+
+  // Create a hash using the app secret and the raw request body.
+  const expectedHash = crypto
+    .createHmac('sha256', appSecret)
     .update(body)
     .digest('hex');
-  const expectedSignature = `sha256=${hash}`;
-  
-  console.log('Received Signature:', signature);
-  console.log('Expected Signature:', expectedSignature);
 
-  // Use timingSafeEqual for security
+  console.log('Received Hash:', receivedHash);
+  console.log('Expected Hash:', expectedHash);
+  
+  // Securely compare the received hash with the expected hash.
   try {
-    return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
+    const receivedBuffer = Buffer.from(receivedHash, 'hex');
+    const expectedBuffer = Buffer.from(expectedHash, 'hex');
+    
+    // timingSafeEqual requires buffers of the same length.
+    if (receivedBuffer.length !== expectedBuffer.length) {
+      console.error('Signature hash length mismatch.');
+      return false;
+    }
+
+    return crypto.timingSafeEqual(receivedBuffer, expectedBuffer);
   } catch (e) {
-    // Catches errors if buffer lengths are different
-    console.error('Error during signature comparison (likely buffer length mismatch):', e);
+    console.error('Error during signature comparison:', e);
     return false;
   }
 }
