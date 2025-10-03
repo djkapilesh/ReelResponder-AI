@@ -7,8 +7,8 @@ import crypto from 'crypto';
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const mode = searchParams.get('hub.mode');
-  const token = searchParams.get('hub.verify_token');
-  const challenge = searchParams.get('hub.challenge');
+  const token = search_params.get('hub.verify_token');
+  const challenge = search_params.get('hub.challenge');
 
   const VERIFY_TOKEN = process.env.INSTAGRAM_VERIFY_TOKEN;
 
@@ -27,9 +27,14 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   // UNCONDITIONAL LOG: This will run for ANY POST request received.
   console.log('--- RECEIVED A POST REQUEST ON /api/webhook ---');
-
-  const signature = req.headers.get('x-hub-signature-256');
+  
   const bodyText = await req.text();
+  console.log('--- RAW REQUEST BODY ---');
+  console.log(bodyText);
+
+  // For now, we are just logging. The original logic is temporarily commented out.
+  /*
+  const signature = req.headers.get('x-hub-signature-256');
   
   if (!process.env.INSTAGRAM_APP_SECRET) {
       console.error('CRITICAL: INSTAGRAM_APP_SECRET is not set in environment variables.');
@@ -41,13 +46,11 @@ export async function POST(req: NextRequest) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // Pass the raw text body and the full signature to the verification function.
   if (!verifyRequestSignature(bodyText, signature, process.env.INSTAGRAM_APP_SECRET)) {
     console.error('Webhook signature verification failed: Signature mismatch or error in verification.');
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  // If verification passes, log the body and process.
   console.log('Webhook signature VERIFIED.');
   const body = JSON.parse(bodyText);
   console.log('Received and verified webhook event:', JSON.stringify(body, null, 2));
@@ -57,12 +60,13 @@ export async function POST(req: NextRequest) {
       if (change.field === 'comments') {
         const comment = change.value;
         console.log(`Processing comment: "${comment.text}" on media ${comment.media.id} from user ${comment.from.id}`);
-        // await processComment(comment); // This function would need to be implemented
+        // await processComment(comment);
       }
     }
   }
+  */
 
-  return new NextResponse('Event received', { status: 200 });
+  return new NextResponse('Event received and logged', { status: 200 });
 }
 
 /**
@@ -73,7 +77,6 @@ export async function POST(req: NextRequest) {
  * @returns {boolean} True if the signature is valid, false otherwise.
  */
 function verifyRequestSignature(body: string, signature: string, appSecret: string): boolean {
-  // The signature from Instagram is prefixed with 'sha256='.
   const signatureParts = signature.split('=');
   if (signatureParts.length !== 2 || signatureParts[0] !== 'sha256') {
     console.error('Invalid signature format. Expected "sha256=...". Received:', signature);
@@ -81,7 +84,6 @@ function verifyRequestSignature(body: string, signature: string, appSecret: stri
   }
   const receivedHash = signatureParts[1];
 
-  // Create a hash using the app secret and the raw request body.
   const expectedHash = crypto
     .createHmac('sha256', appSecret)
     .update(body)
@@ -90,12 +92,10 @@ function verifyRequestSignature(body: string, signature: string, appSecret: stri
   console.log('Received Hash:', receivedHash);
   console.log('Expected Hash:', expectedHash);
   
-  // Securely compare the received hash with the expected hash.
   try {
     const receivedBuffer = Buffer.from(receivedHash, 'hex');
     const expectedBuffer = Buffer.from(expectedHash, 'hex');
     
-    // timingSafeEqual requires buffers of the same length.
     if (receivedBuffer.length !== expectedBuffer.length) {
       console.error('Signature hash length mismatch.');
       return false;
@@ -107,18 +107,3 @@ function verifyRequestSignature(body: string, signature: string, appSecret: stri
     return false;
   }
 }
-
-// The following functions would need a complete implementation that connects
-// to your database correctly from the server, which is beyond the current scope.
-// The logic is commented out to prevent runtime errors.
-
-// async function processComment(comment: any) {
-//   // 1. Find the user associated with the reel (media.id)
-//   // 2. Fetch automation rules for that user and reel
-//   // 3. Check if comment text matches a keyword
-//   // 4. If match, call sendDm()
-// }
-
-// async function sendDm(recipientId: string, message: string) {
-//   // ... implementation to send a DM via Instagram Graph API
-// }
